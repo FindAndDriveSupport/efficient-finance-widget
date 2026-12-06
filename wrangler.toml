@@ -20,6 +20,8 @@ service = "queue-worker"
 
 [vars]
 WORKER_ENV = "production"
+DEALEROS_BASE_URL = "https://api.dealeros.co.za"
+DEALEROS_DEALERSHIP_IDS = "2748"
 
 [observability.logs]
 enabled = true
@@ -37,6 +39,8 @@ name = "efficient-finance-widget-dev"
 [env.development.vars]
 WORKER_ENV = "development"
 
-# Daily Edith policy status sync — runs at 02:00 UTC
+# Cron schedules (UTC)
+#   02:00 UTC — daily Edith policy status sync
+#   01:00 UTC — daily DealerOS stock sync (03:00 SAST)
 [triggers]
-crons = ["0 2 * * *"]
+crons = ["0 2 * * *", "0 1 * * *"]
