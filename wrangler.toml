@@ -43,4 +43,4 @@ WORKER_ENV = "development"
 #   02:00 UTC — daily Edith policy status sync
 #   01:00 UTC — daily DealerOS stock sync (03:00 SAST)
 [triggers]
-crons = ["0 2 * * *", "0 1 * * *"]
+crons = ["0 2 * * *"]
