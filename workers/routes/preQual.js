@@ -82,6 +82,29 @@ export async function handlePreQual(request, ctx, jsonResponse) {
     }));
     return jsonResponse({ error: 'Seriti API error', details: err.message }, 502, origin, env);
   }
+  // Remember which exact car the applicant picked. Seriti can't carry a stock
+  // number, so the integration worker reads it back from lead_vehicle_choice
+  // (matched on mobile number) to price the DealerOS lead. Never throws.
+  try {
+    const stockNo = body.vehicleStockNo ? String(body.vehicleStockNo).trim().slice(0, 40) : '';
+    if (stockNo && env.DB) {
+      const price = Math.round(Number(body.vehicleSellingPrice));
+      await env.DB.prepare(
+        `INSERT INTO lead_vehicle_choice (applicant_id, mobile, dealer_key, stock_number, vin, selling_price)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        result?.applicantId ? String(result.applicantId) : null,
+        formatMobile(body.mobileNumber).replace(/\D/g, '').slice(-9),
+        dealerConfig?.key || null,
+        stockNo,
+        body.vehicleVin ? String(body.vehicleVin).slice(0, 30) : null,
+        Number.isFinite(price) && price > 0 ? price : null,
+      ).run();
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', type: 'vehicle_choice_write_failed', error: err.message, ts: new Date().toISOString() }));
+  }
+
   // Return only what the frontend needs
   return jsonResponse({
     totalAmount: result.totalAmount,
