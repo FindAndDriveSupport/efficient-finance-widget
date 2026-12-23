@@ -12,6 +12,8 @@
  *   DEALEROS_DEALERSHIP_IDS    var     — optional, comma list e.g. "2748"; empty = everything the token can see
  *
  * Needs migration 0016 (vehicle_stock.synced_at).
+ * selling_price is set from DealerOS only when a car is first added (or has no price); after that it is
+ * never overwritten, so prices edited by hand in D1 stay.
  * Rows present in the feed are inserted/updated; rows NOT in the feed are deleted
  * (they are sold/removed) — unless the feed looks wrong (empty, or would remove most of the stock).
  */
@@ -121,7 +123,7 @@ export async function syncVehicleStock(env, { dryRun = false } = {}) {
     const db = env.DB;
     const existing = new Set(((await db.prepare('SELECT vehicle_no FROM vehicle_stock').all()).results || []).map((r) => r.vehicle_no));
 
-    const upd = db.prepare(`UPDATE vehicle_stock SET reg_no=?, year=?, make=?, model=?, mmcode=?, vin_number=?, colour=?, mileage=?, selling_price=?, department=?, stock_in_date=?, synced_at=? WHERE vehicle_no=?`);
+    const upd = db.prepare(`UPDATE vehicle_stock SET reg_no=?, year=?, make=?, model=?, mmcode=?, vin_number=?, colour=?, mileage=?, selling_price=CASE WHEN selling_price IS NULL OR selling_price <= 0 THEN ? ELSE selling_price END, department=?, stock_in_date=?, synced_at=? WHERE vehicle_no=?`);
     const ins = db.prepare(`INSERT INTO vehicle_stock (vehicle_no, reg_no, year, make, model, mmcode, vin_number, colour, mileage, selling_price, department, stock_in_date, synced_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const stmtFor = (r) => existing.has(r.vehicle_no)
       ? upd.bind(r.reg_no, r.year, r.make, r.model, r.mmcode, r.vin_number, r.colour, r.mileage, r.selling_price, r.department, r.stock_in_date, runId, r.vehicle_no)
