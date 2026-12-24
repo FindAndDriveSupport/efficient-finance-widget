@@ -37,6 +37,8 @@ function tidyMake(s) {
 }
 
 const toInt = (v) => {
+  // null / '' must stay null: Number(null) is 0, which would wipe a good year/mileage.
+  if (v == null || String(v).trim() === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? Math.round(n) : null;
 };
@@ -123,7 +125,7 @@ export async function syncVehicleStock(env, { dryRun = false } = {}) {
     const db = env.DB;
     const existing = new Set(((await db.prepare('SELECT vehicle_no FROM vehicle_stock').all()).results || []).map((r) => r.vehicle_no));
 
-    const upd = db.prepare(`UPDATE vehicle_stock SET reg_no=?, year=?, make=?, model=?, mmcode=?, vin_number=?, colour=?, mileage=?, selling_price=CASE WHEN selling_price IS NULL OR selling_price <= 0 THEN ? ELSE selling_price END, department=?, stock_in_date=?, synced_at=? WHERE vehicle_no=?`);
+    const upd = db.prepare(`UPDATE vehicle_stock SET reg_no=?, year=COALESCE(?, year), make=?, model=?, mmcode=COALESCE(?, mmcode), vin_number=COALESCE(?, vin_number), colour=COALESCE(?, colour), mileage=COALESCE(?, mileage), selling_price=CASE WHEN selling_price IS NULL OR selling_price <= 0 THEN ? ELSE selling_price END, department=?, stock_in_date=?, synced_at=? WHERE vehicle_no=?`);
     const ins = db.prepare(`INSERT INTO vehicle_stock (vehicle_no, reg_no, year, make, model, mmcode, vin_number, colour, mileage, selling_price, department, stock_in_date, synced_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const stmtFor = (r) => existing.has(r.vehicle_no)
       ? upd.bind(r.reg_no, r.year, r.make, r.model, r.mmcode, r.vin_number, r.colour, r.mileage, r.selling_price, r.department, r.stock_in_date, runId, r.vehicle_no)
