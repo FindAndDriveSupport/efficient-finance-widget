@@ -58,10 +58,10 @@ export function mapListing(l) {
     row: {
       vehicle_no: vehicleNo,
       reg_no: toText(l.registration_number) || '',
-      year: toInt(l.year),
+      year: toInt(l.year) ?? 0, // vehicle_stock.year is NOT NULL; 0 = unknown (never overwrites a real year, see UPDATE)
       make,
       model,
-      mmcode: toText(l.mmcode),
+      mmcode: toText(l.mmcode) ?? '', // vehicle_stock.mmcode is NOT NULL; '' = unknown
       vin_number: toText(l.vin_number),
       colour: toText(l.colour),
       mileage: toInt(l.mileage),
@@ -125,7 +125,7 @@ export async function syncVehicleStock(env, { dryRun = false } = {}) {
     const db = env.DB;
     const existing = new Set(((await db.prepare('SELECT vehicle_no FROM vehicle_stock').all()).results || []).map((r) => r.vehicle_no));
 
-    const upd = db.prepare(`UPDATE vehicle_stock SET reg_no=?, year=COALESCE(?, year), make=?, model=?, mmcode=COALESCE(?, mmcode), vin_number=COALESCE(?, vin_number), colour=COALESCE(?, colour), mileage=COALESCE(?, mileage), selling_price=CASE WHEN selling_price IS NULL OR selling_price <= 0 THEN ? ELSE selling_price END, department=?, stock_in_date=?, synced_at=? WHERE vehicle_no=?`);
+    const upd = db.prepare(`UPDATE vehicle_stock SET reg_no=?, year=COALESCE(NULLIF(?, 0), year), make=?, model=?, mmcode=COALESCE(NULLIF(?, ''), mmcode), vin_number=COALESCE(?, vin_number), colour=COALESCE(?, colour), mileage=COALESCE(?, mileage), selling_price=CASE WHEN selling_price IS NULL OR selling_price <= 0 THEN ? ELSE selling_price END, department=?, stock_in_date=?, synced_at=? WHERE vehicle_no=?`);
     const ins = db.prepare(`INSERT INTO vehicle_stock (vehicle_no, reg_no, year, make, model, mmcode, vin_number, colour, mileage, selling_price, department, stock_in_date, synced_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const stmtFor = (r) => existing.has(r.vehicle_no)
       ? upd.bind(r.reg_no, r.year, r.make, r.model, r.mmcode, r.vin_number, r.colour, r.mileage, r.selling_price, r.department, r.stock_in_date, runId, r.vehicle_no)
@@ -177,10 +177,15 @@ function safeEqual(a, b) {
 export async function handleStockSyncNow(request, ctx, jsonResponse) {
   const { env, origin } = ctx;
   if (!env.STOCK_SYNC_KEY) return jsonResponse({ error: 'Not configured' }, 503, origin, env);
-  if (!safeEqual(request.headers.get('X-Sync-Key'), env.STOCK_SYNC_KEY)) {
+  const u = new URL(request.url);
+  const dry = u.searchParams.get('dry') === '1';
+  // The key goes in the X-Sync-Key header, or in ?key= for DRY RUNS ONLY (so it can be opened from a phone browser).
+  // A real sync must be a POST with the header.
+  const key = request.headers.get('X-Sync-Key') || (dry ? u.searchParams.get('key') : '');
+  if (!safeEqual(key, env.STOCK_SYNC_KEY)) {
     return jsonResponse({ error: 'Unauthorized' }, 401, origin, env);
   }
-  const dry = new URL(request.url).searchParams.get('dry') === '1';
+  if (request.method !== 'POST' && !dry) return jsonResponse({ error: 'Use POST for a real sync' }, 405, origin, env);
   const result = await syncVehicleStock(env, { dryRun: dry });
   return jsonResponse(result, result.error ? 502 : 200, origin, env);
 }
