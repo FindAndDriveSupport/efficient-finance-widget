@@ -443,6 +443,12 @@ function sanitizeOptionalFields(input, isBike = false) {
     if (Number.isFinite(n) && n >= 0 && n < 2_000_000) b.odometerReading = n; else delete b.odometerReading;
   }
 
+  // Model year (from the stock unit). Edith has no year field; it is sent as FirstRegistrationDate (1 Jan of that year).
+  if (b.vehicleYear != null) {
+    const y = Math.round(Number(b.vehicleYear));
+    if (Number.isInteger(y) && y >= 1980 && y <= new Date().getFullYear() + 1) b.vehicleYear = y; else delete b.vehicleYear;
+  }
+
   // Countries: Edith's appendix names (upper case). Edith validates the exact value; an unknown one is dropped on retry.
   for (const k of ['birthCountry', 'residenceCountry']) {
     if (b[k] != null) {
@@ -549,7 +555,7 @@ const SPOUSE_EXPENSE_TAGS = [
 
 // Edith element names (lower-case) that may be dropped if Edith rejects them.
 const OPTIONAL_EDITH_FIELDS = new Set([
-  'birthcountry', 'residencecountry', 'homelanguage', 'correspondencelanguage', 'employmentaddress', 'ethnicgroup', 'educationlevel', 'chassisvinnumber', 'stocknumber', 'colour', 'odometerreading', 'taxnumber', 'taxregisteredind', 'otherpaymentsdescription',
+  'firstregistrationdate', 'birthcountry', 'residencecountry', 'homelanguage', 'correspondencelanguage', 'employmentaddress', 'ethnicgroup', 'educationlevel', 'chassisvinnumber', 'stocknumber', 'colour', 'odometerreading', 'taxnumber', 'taxregisteredind', 'otherpaymentsdescription',
   'loanrepayments', 'vehiclerepayments', 'insurancepayments', 'municipalpayments', 'bondrentpayments',
   'creditcardpayments', 'furnitureaccountpayments', 'clothingaccountpayments', 'overdraftpayments',
   'telephonepayments', 'transportcosts', 'foodentertainmentcosts', 'educationcosts', 'childmaintenance',
@@ -835,6 +841,7 @@ function buildEdithXML(data, companyCode, companyPass, dealer, salesRef) {
         <tem:SalesSystem>E-fficient Widget</tem:SalesSystem>
         <tem:TransactionType>VEHICLE SALE</tem:TransactionType>
         <tem:Category>PRIVATE</tem:Category>${bankAccountsXml}
+        ${d.vehicleYear && String(d.vehicleCondition || '').toUpperCase() !== 'NEW' ? `<tem:FirstRegistrationDate>01-Jan-${d.vehicleYear}</tem:FirstRegistrationDate>` : ''}
         ${d.vehicleMake    ? `<tem:Manufacturer>${esc(d.vehicleMake)}</tem:Manufacturer>` : ''}
         ${d.vehicleModel   ? `<tem:Model>${esc(d.vehicleModel)}</tem:Model>` : ''}
         ${d.vehicleMm      ? `<tem:VehicleCode>${esc(d.vehicleMm)}</tem:VehicleCode>` : ''}
