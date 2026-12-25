@@ -179,13 +179,13 @@ export async function handleStockSyncNow(request, ctx, jsonResponse) {
   if (!env.STOCK_SYNC_KEY) return jsonResponse({ error: 'Not configured' }, 503, origin, env);
   const u = new URL(request.url);
   const dry = u.searchParams.get('dry') === '1';
-  // The key goes in the X-Sync-Key header, or in ?key= for DRY RUNS ONLY (so it can be opened from a phone browser).
-  // A real sync must be a POST with the header.
-  const key = request.headers.get('X-Sync-Key') || (dry ? u.searchParams.get('key') : '');
+  const run = u.searchParams.get('run') === '1';
+  // The key goes in the X-Sync-Key header, or in ?key= when opened from a browser (GET needs ?dry=1 or ?run=1).
+  const key = request.headers.get('X-Sync-Key') || ((dry || run) ? u.searchParams.get('key') : '');
   if (!safeEqual(key, env.STOCK_SYNC_KEY)) {
     return jsonResponse({ error: 'Unauthorized' }, 401, origin, env);
   }
-  if (request.method !== 'POST' && !dry) return jsonResponse({ error: 'Use POST for a real sync' }, 405, origin, env);
+  if (request.method !== 'POST' && !dry && !run) return jsonResponse({ error: 'Use POST, or add ?dry=1 / ?run=1' }, 405, origin, env);
   const result = await syncVehicleStock(env, { dryRun: dry });
   return jsonResponse(result, result.error ? 502 : 200, origin, env);
 }
