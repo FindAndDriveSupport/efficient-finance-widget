@@ -110,9 +110,8 @@ export default {
       if (path === '/api/address-search' && method === 'GET') {
         return handleAddressSearch(request, ctx2, jsonResponse);
       }
-      // DealerOS stock sync — manual trigger. Real sync: POST + X-Sync-Key header.
-      // Dry run (?dry=1, writes nothing) may also be a GET with ?key=<STOCK_SYNC_KEY>, so it can be opened from a phone browser.
-      if (path === '/api/admin/sync-stock' && (method === 'POST' || (method === 'GET' && url.searchParams.get('dry') === '1'))) {
+      // DealerOS stock sync — manual trigger. POST + X-Sync-Key header, or (browser) GET with ?key= plus ?dry=1 (preview) or ?run=1 (real sync).
+      if (path === '/api/admin/sync-stock' && (method === 'POST' || (method === 'GET' && (url.searchParams.get('dry') === '1' || url.searchParams.get('run') === '1')))) {
         return handleStockSyncNow(request, ctx2, jsonResponse);
       }
       if (path === '/api/lookup/vehicle-stock-makes' && method === 'GET') {
